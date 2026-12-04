@@ -226,6 +226,7 @@ pub fn module_to_component(wasm_file: &Path, adapt_file: Option<&Path>) -> Resul
     let wasm: Vec<u8> = fs::read(wasm_file)?;
 
     let mut encoder = wit_component::ComponentEncoder::default();
+    encoder.realloc_via_memory_grow(true);
     encoder.validate(true);
     encoder.module(&wasm)?;
     let adapt_bytes = if let Some(adapt) = adapt_file {
@@ -272,6 +273,7 @@ pub fn check_go_version(go_path: &Path) -> Result<()> {
 
 fn parse_go_version(version_str: &str) -> Result<Version> {
     let version_regex = regex::Regex::new(r"go(\d+)\.(\d+)\.(\d+)").unwrap();
+    let devel_version_regex = regex::Regex::new(r"go(\d+)\.(\d+)-devel_.*").unwrap();
     let semver = version_regex
         .captures(version_str)
         .map(|caps| Version {
@@ -280,6 +282,17 @@ fn parse_go_version(version_str: &str) -> Result<Version> {
             patch: caps[3].parse::<u64>().unwrap(),
             pre: Prerelease::EMPTY,
             build: BuildMetadata::EMPTY,
+        })
+        .or_else(|| {
+            devel_version_regex
+                .captures(version_str)
+                .map(|caps| Version {
+                    major: caps[1].parse::<u64>().unwrap(),
+                    minor: caps[2].parse::<u64>().unwrap(),
+                    patch: 0,
+                    pre: Prerelease::EMPTY,
+                    build: BuildMetadata::EMPTY,
+                })
         })
         .ok_or(anyhow!("Failed to parse Go version from: {version_str}"))?;
 
@@ -573,7 +586,7 @@ pub fn pick_go(
             if !quiet {
                 eprintln!(
                     "Note: {} does not support async operation; will use downloaded version.\n\
-                 See https://github.com/golang/go/pull/76775 for details.",
+                     See https://github.com/golang/go/pull/76775 for details.",
                     go.display()
                 )
             }

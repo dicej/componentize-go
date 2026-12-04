@@ -52,6 +52,7 @@ pub fn build_module(
         .args(&args)
         .env("GOOS", "wasip1")
         .env("GOARCH", "wasm")
+        .env("GOWASM", "stackswitch")
         .output()?;
 
     if !output.status.success() {
